@@ -1,6 +1,5 @@
-# llm-consultation-system - FastAPI + OpenRouter + JWT + SQLite + RabbitMQ + Celery + Redis + Aiogram
-
-Двухсервисная система LLM-консультаций.
+# Двухсервисная система LLM-консультаций
+FastAPI + OpenRouter + JWT + SQLite + RabbitMQ + Celery + Redis + Aiogram
 
 ## Структура
 
@@ -26,18 +25,22 @@
 │   │   │   ├── models.py             # ORM-модели
 │   │   │   └── session.py            # Async engine и sessionmaker
 │   │   ├── main.py                   # Точка входа FastAPI
-│   │   ├── repositories.py           # Репозитории (ТОЛЬКО SQL/ORM)
+│   │   ├── repositories              # Репозитории (ТОЛЬКО SQL/ORM)
 │   │   │   ├── __init__.py
 │   │   │   └── users.py              # Доступ к таблице users
 │   │   ├── schemas                   # Pydantic-схемы (вход/выход API)
 │   │   │   ├── __init__.py
 │   │   │   ├── auth.py               # Регистрация, логин, токены
 │   │   │   └── user.py               # Публичная модель пользователя
-│   │   └── usecases.py               # Бизнес-логика приложения
+│   │   └── usecases                  # Бизнес-логика приложения
 │   │       ├── __init__.py
 │   │       └── auth.py               # Регистрация, логин, профиль
 │   ├── pyproject.toml                # Зависимости сервиса (uv)
-│   └── pytest.ini                    # Настройки pytest
+│   │── pytest.ini                    # Настройки pytest
+│   └── tests
+│       ├── test_auth_integration.py  # Интеграционные тесты Auth Service
+│       └── test_security.py          # Модульные тесты security
+│
 ├── bot_service
 │   ├── app
 │   │   ├── __init__.py
@@ -62,9 +65,12 @@
 │   │       └── llm_tasks.py          # Описание Celery задачи
 │   ├── pyproject.toml                # Зависимости сервиса (uv)
 │   ├── pytest.ini.                   # Настройки pytest
-│   └── tests
-│       ├── __init__.py
-│       └── conftest.py               # Тестовая инфраструктура
+│   │── tests
+│   │   ├── __init__.py
+│   │   │── conftest.py               # Тестовая инфраструктура
+│   │   ├── test_handlers.py          # Mock тесты handlers
+│   │   ├── test_jwt.py               # Модульные тесты jwt
+│   │   └── test_openrouter.py        # Интеграционный тест OpenRouter
 └── images                            # Скриншоты работы сервисов
 ```
 
@@ -77,6 +83,43 @@ cp .env.example .env
 # Измените на свой JWT_SECRET в .env
 ```
 
+## Запуск auth_service
+```bash
+uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+```
+
+## Swagger auth_service
+http://127.0.0.1:8000/docs
+
+## Использование auth_service
+
+- Зарегистрируйтесь (POST /auth/register)
+- Получите токен (POST /auth/login)
+- В Swagger нажмите Authorize и вставьте токен
+- Отправьте запрос (GET /auth/me)
+- Проверьте работу сервиса (GET /health)
+
+## Запуск тестов auth_service
+```bash
+uv run pytest tests/ -v
+```
+
+## Скриншоты auth_service
+- Регистрация пользователя
+![Регистрация пользователя](images/auth_service_register.png)
+- Логин и получение JWT
+![Логин и получение JWT](images/auth_service_authentification.png)
+- GET /auth/me до авторизации
+![GET /auth/me](images/auth_service_me_without_authorization.png)
+- Авторизация в Swagger
+![Авторизация в Swagger](images/auth_service_authorization.png)
+- GET /auth/me после авторизации
+![GET /auth/me](images/auth_service_me.png)
+- GET /health
+![GET /health](images/auth_service_health.png)
+- Интеграционные и модульные тесты auth_service
+![Интеграционные и модульные тесты auth_service](images/auth_service_tests.png)
+
 ## Установка bot_service
 ```bash
 cd bot_service
@@ -88,36 +131,30 @@ cp .env.example .env
 # Вставьте свой TELEGRAM_BOT_TOKEN в .env
 ```
 
-## Запуск
+## Запуск RabbitMQ в Docker
 ```bash
-uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+docker compose up -d
 ```
 
-## Swagger
-http://127.0.0.1:8000/docs
+## Запуск Redis в Docker
+```bash
+docker run -d --name redis -p 6379:6379 redis:7
+```
 
-## Использование
+## Запуск Celery Worker
+```bash
+celery -A app.infra.celery_app worker --loglevel=info
+```
 
-- Зарегистрируйтесь (POST /auth/register)
-- Получите токен (POST /auth/login)
-- В Swagger нажмите Authorize и вставьте токен
-- Отправьте запрос (POST /chat)
-- Проверьте историю (GET /chat/history)
-- Удалите историю при необходимости (DELETE /chat/history)
-- Проверьте работу сервиса (GET /health)
+## Запуск тестов bot_service
+```bash
+uv run pytest tests/ -v --asyncio-mode=auto
+```
 
-## Скриншоты
-- Регистрация пользователя
-![Регистрация пользователя](images/register.png)
-- Логин и получение JWT
-![Логин и получение JWT](images/login.png)
-- Авторизация в Swagger
-![Авторизация в Swagger](images/authorization.png)
-- POST /chat
-![POST /chat](images/post_chat.png)
-- GET /chat/history
-![GET /chat/history](images/get_chat.png)
-- DELETE /chat/history
-![DELETE /chat/history](images/del_chat.png)
-- GET /health
-![GET /health](images/health.png)
+## Скриншоты bot_service
+- Взаимодействие с ботом
+![Взаимодействие с ботом](images/chat_bot.png)
+- Очередь сообщений в RabbitMQ
+![Очередь сообщений в RabbitMQ](images/rabbitmq_queue.png)
+- Интеграционные и модульные тесты bot_service
+![Интеграционные и модульные тесты bot_service](images/bot_service_tests.png)
